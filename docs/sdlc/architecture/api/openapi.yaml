@@ -2,6 +2,504 @@
 openapi: 3.1.0
 info:
   title: Media-app
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Log in with email and password. Failures return one generic message.
+      description: Log in with email and password. Failures return one generic message.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: 200 { token, user } or 401 generic error
+  /auth/logout:
+    post:
+      summary: Revoke the current session on the server.
+      description: Revoke the current session on the server.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: none
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/signup:
+    post:
+      summary: Create an account and sign in. Rejects a taken email or username and
+        invalid fields with per-field errors.
+      description: Create an account and sign in. Rejects a taken email or username
+        and invalid fields with per-field errors.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, username, password }'
+      responses:
+        '200':
+          description: 201 { token, user } or 409/422 with field errors
+  /comments/{id}:
+    delete:
+      summary: Delete the caller's own comment. Refused for others' comments.
+      description: Delete the caller's own comment. Refused for others' comments.
+      operationId: delete_comments_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 or 403/404
+      security:
+      - bearerAuth: []
+  /feed:
+    get:
+      summary: Photos from followed users, newest first, cursor-paged.
+      description: Photos from followed users, newest first, cursor-paged.
+      operationId: get_feed
+      parameters: []
+      responses:
+        '200':
+          description: '{ items: [{ id, owner, caption, thumb_url, like_count, comment_count,
+            liked_by_me, created_at }], next_cursor }'
+      security:
+      - bearerAuth: []
+  /health:
+    get:
+      summary: Liveness and database check for the load balancer.
+      description: Liveness and database check for the load balancer.
+      operationId: get_health
+      parameters: []
+      responses:
+        '200':
+          description: '{ status }'
+  /me:
+    get:
+      summary: Return the signed-in user's profile.
+      description: Return the signed-in user's profile.
+      operationId: get_me
+      parameters: []
+      responses:
+        '200':
+          description: '{ id, username, email, bio, avatar_url }'
+      security:
+      - bearerAuth: []
+    patch:
+      summary: Update the bio.
+      description: Update the bio.
+      operationId: patch_me
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ bio }'
+      responses:
+        '200':
+          description: updated user
+      security:
+      - bearerAuth: []
+  /me/avatar:
+    put:
+      summary: Upload a JPG or PNG avatar up to 5 MB, checked on the server. The old
+        avatar is kept if the upload is rejected.
+      description: Upload a JPG or PNG avatar up to 5 MB, checked on the server. The
+        old avatar is kept if the upload is rejected.
+      operationId: put_me_avatar
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: multipart file
+      responses:
+        '200':
+          description: '{ avatar_url } or 413/415 with message'
+      security:
+      - bearerAuth: []
+  /photos:
+    post:
+      summary: Upload a JPG or PNG up to 5 MB with an optional caption. The server
+        verifies the real file type and size and creates the
+      description: Upload a JPG or PNG up to 5 MB with an optional caption. The server
+        verifies the real file type and size and creates the thumbnail.
+      operationId: post_photos
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: multipart file, caption (optional)
+      responses:
+        '200':
+          description: 201 photo, or 413/415 with message, or 500 upload failed
+      security:
+      - bearerAuth: []
+  /photos/{id}:
+    get:
+      summary: Full photo details with a short-lived signed link to the full-size
+        image, caption, like count, comment count and liked_b
+      description: Full photo details with a short-lived signed link to the full-size
+        image, caption, like count, comment count and liked_by_me.
+      operationId: get_photos_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ id, owner, caption, image_url, like_count, comment_count,
+            liked_by_me, created_at, can_delete }'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete the caller's own photo with its thumbnail, likes and comments.
+        Refused for other users' photos.
+      description: Delete the caller's own photo with its thumbnail, likes and comments.
+        Refused for other users' photos.
+      operationId: delete_photos_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 or 403/404
+      security:
+      - bearerAuth: []
+  /photos/{id}/comments:
+    get:
+      summary: Comments oldest first, cursor-paged.
+      description: Comments oldest first, cursor-paged.
+      operationId: get_photos_id_comments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ items: [{ id, author, body, created_at, can_delete }], next_cursor
+            }'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a comment. Empty or over 500 characters is rejected.
+      description: Add a comment. Empty or over 500 characters is rejected.
+      operationId: post_photos_id_comments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ body }'
+      responses:
+        '200':
+          description: 201 comment or 422 with message
+      security:
+      - bearerAuth: []
+  /photos/{id}/like:
+    put:
+      summary: Like a photo. Counted once per user.
+      description: Like a photo. Counted once per user.
+      operationId: put_photos_id_like
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: none
+      responses:
+        '200':
+          description: '{ like_count, liked_by_me }'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Remove the caller's like.
+      description: Remove the caller's like.
+      operationId: delete_photos_id_like
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ like_count, liked_by_me }'
+      security:
+      - bearerAuth: []
+  /users:
+    get:
+      summary: Search users by full or partial username only (case-insensitive).
+      description: Search users by full or partial username only (case-insensitive).
+      operationId: get_users
+      parameters: []
+      responses:
+        '200':
+          description: '{ items: [{ username, avatar_url }], next_cursor }'
+      security:
+      - bearerAuth: []
+  /users/{username}:
+    get:
+      summary: Profile with bio, avatar, follower and following counts, and whether
+        the caller follows this user.
+      description: Profile with bio, avatar, follower and following counts, and whether
+        the caller follows this user.
+      operationId: get_users_username
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ username, bio, avatar_url, followers_count, following_count,
+            is_following, is_self }'
+      security:
+      - bearerAuth: []
+  /users/{username}/follow:
+    post:
+      summary: Follow a user. Idempotent. Following yourself is refused.
+      description: Follow a user. Idempotent. Following yourself is refused.
+      operationId: post_users_username_follow
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: none
+      responses:
+        '200':
+          description: 204 or 400 for self-follow
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Unfollow a user. Idempotent.
+      description: Unfollow a user. Idempotent.
+      operationId: delete_users_username_follow
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /users/{username}/photos:
+    get:
+      summary: Newest-first grid of the user's thumbnails, cursor-paged.
+      description: Newest-first grid of the user's thumbnails, cursor-paged.
+      operationId: get_users_username_photos
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ items: [{ id, thumb_url }], next_cursor }'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        username:
+          type: string
+        password_hash:
+          type: string
+        bio:
+          type: string
+        avatar_key:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - username
+      - password_hash
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - created_at
+      - last_seen_at
+      - expires_at
+    photos:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+        caption:
+          type: string
+        object_key:
+          type: string
+        thumb_key:
+          type: string
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - owner_id
+      - caption
+      - object_key
+      - thumb_key
+      - content_type
+      - size_bytes
+      - width
+      - height
+      - created_at
+    follows:
+      type: object
+      properties:
+        follower_id:
+          type: string
+          format: uuid
+        followee_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - follower_id
+      - followee_id
+      - created_at
+    likes:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        photo_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - user_id
+      - photo_id
+      - created_at
+    comments:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        photo_id:
+          type: string
+          format: uuid
+        author_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - photo_id
+      - author_id
+      - body
+      - created_at
